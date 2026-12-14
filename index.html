@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小球算一算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful, big and simple — a toy for a 5-year-old, not an app.
+   IDEA: a wooden counting board on a sunny table; balls are little smiling friends.
+   PICTURE: the equation itself — balls stacked over giant numbers, flying together.
+   COLOUR and TYPE: sunshine yellow table, white board, red / blue balls, green accent; Baloo 2 digits + ZCOOL KuaiLe.
+   LAYOUT: one row equation centred, hint line, big keypad below; stacks smaller on phones. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffd23f,#1d2442);--board:light-dark(#ffffff,#2a3360);--ink:light-dark(#3b2a1a,#f5f0e6);
+ --soft:light-dark(#f4ead8,#3a4475);--muted:light-dark(#a88f6a,#9aa3cc);
+ --red1:#ff8a8a;--red2:#e8333a;--blue1:#7fc0ff;--blue2:#1f6fe0;--green:#22b573;--purple:#8a4fff;
+ --b:clamp(18px,3.3vw,40px);--g:clamp(3px,.6vw,7px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip;min-height:100vh;-webkit-tap-highlight-color:transparent;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:4px solid var(--purple);outline-offset:3px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px max(4vw,14px) 6px}
+h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:400;margin-right:auto}
+.tog{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border-radius:999px;background:var(--board);box-shadow:0 3px 0 rgba(0,0,0,.12);font-size:16px}
+.tog i{width:34px;height:20px;border-radius:99px;background:var(--soft);position:relative;transition:.2s}
+.tog i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:.2s}
+.tog[aria-pressed=true] i{background:var(--green)}.tog[aria-pressed=true] i::after{left:16px}
+.stars{font-size:18px;padding:6px 14px;border-radius:999px;background:var(--board);box-shadow:0 3px 0 rgba(0,0,0,.12);min-height:44px;display:flex;align-items:center;gap:4px}
+.stars b{font-family:"Baloo 2",sans-serif;font-size:22px}
+.stars.bump{animation:bump .5s}
+main{max-width:1240px;margin:0 auto;padding:8px max(3vw,10px) 28px}
+.board{background:var(--board);border-radius:32px;padding:clamp(16px,3vw,36px) clamp(8px,2vw,28px) clamp(14px,2vw,24px);box-shadow:0 10px 0 rgba(0,0,0,.12)}
+#eq{display:flex;justify-content:center;align-items:flex-end;gap:clamp(4px,1.4vw,18px);flex-wrap:nowrap}
+.slot{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px clamp(4px,.8vw,10px) 6px;border-radius:24px;border:3px dashed transparent;transition:border-color .2s,background .2s}
+.slot.active{border-color:var(--green);background:light-dark(#effcf5,#24405a)}
+.balls{display:grid;grid-template-columns:repeat(5,var(--b));grid-auto-rows:var(--b);gap:var(--g);align-content:start;min-height:calc(4*var(--b) + 3*var(--g) + 10px)}
+.ball:nth-child(n+11):nth-child(-n+15),.ball:nth-child(n+31):nth-child(-n+35){margin-top:10px}
+.num{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(44px,8vw,96px);line-height:1;min-width:1.4em;padding:4px 10px 0;border-radius:18px;transition:transform .15s}
+.num:active,.op:active{transform:scale(.92)}
+.num.empty{color:var(--soft)}
+#slotA .num{color:var(--red2)}#slotB .num{color:var(--blue2)}#slotR .num{color:var(--green)}
+#slotA .num.empty,#slotB .num.empty,#slotR .num.empty{color:var(--soft)}
+#slotR .num.guessing{color:var(--purple);animation:blink 1s infinite}
+#slotR{opacity:.45;transition:opacity .3s}#slotR.on{opacity:1}
+.op{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(40px,7vw,84px);line-height:1;padding:0 4px 6px;color:var(--ink);transition:transform .15s}
+.op.empty{color:var(--soft)}
+.verdict{font-size:18px;min-height:27px;color:var(--muted)}
+#hint{text-align:center;font-size:clamp(18px,2.4vw,24px);margin:16px 0 4px;min-height:36px}
+#voiceNote{text-align:center;font-size:14px;color:var(--muted);display:none}
+/* balls */
+.ball{--c1:var(--red1);--c2:var(--red2);width:var(--b);height:var(--b);border-radius:50%;position:relative;cursor:pointer;
+ background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.85) 0 11%,transparent 12%),radial-gradient(circle at 38% 34%,var(--c1),var(--c2) 72%);
+ box-shadow:inset -3px -4px 0 rgba(0,0,0,.13),0 3px 0 rgba(0,0,0,.1)}
+.ball.blue{--c1:var(--blue1);--c2:var(--blue2)}
+.ball::before{content:"";position:absolute;width:12%;height:14%;border-radius:50%;background:#2d1d1d;left:31%;top:42%;box-shadow:calc(var(--b)*.27) 0 0 #2d1d1d}
+.ball::after{content:"";position:absolute;left:38%;top:60%;width:25%;height:12%;border:2px solid #2d1d1d;border-top:0;border-radius:0 0 99px 99px}
+.ball.ph{visibility:hidden}
+.ball.used{opacity:.3;filter:grayscale(.7)}
+.ball.ghost{background:none;box-shadow:none;border:2px dashed var(--muted);opacity:.6}
+.ball.ghost::before,.ball.ghost::after{display:none}
+.ball .tag{position:absolute;left:50%;top:-2px;transform:translate(-50%,-100%);font:800 calc(var(--b)*.42)/1 "Baloo 2",sans-serif;color:var(--ink);pointer-events:none}
+.popin{animation:popin .35s cubic-bezier(.3,1.6,.5,1) both}
+.land{animation:land .35s ease-out}
+.hop{animation:hop .45s ease-out}
+.flyer{position:fixed;margin:0;z-index:20;pointer-events:none}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.spark,.conf{position:fixed;border-radius:50%}
+.conf{border-radius:3px}
+.shake{animation:shake .4s}
+/* keypad */
+#pad{margin-top:18px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(6px,1vw,12px)}
+.key{min-width:clamp(48px,7vw,74px);height:clamp(54px,7.5vw,78px);border-radius:20px;font:800 clamp(26px,3.6vw,40px)/1 "Baloo 2",sans-serif;background:var(--board);box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .08s,box-shadow .08s}
+.key:active,.key.down{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.key.opk{background:#ff9f1c;color:#fff}.key.eqk{background:var(--green);color:#fff;min-width:clamp(90px,12vw,130px)}
+.key.fn{font:400 clamp(18px,2.4vw,24px)/1 "ZCOOL KuaiLe",sans-serif;padding:0 16px;background:var(--soft)}
+.key.dice{background:var(--purple);color:#fff;font:400 clamp(18px,2.4vw,24px)/1 "ZCOOL KuaiLe",sans-serif;padding:0 18px}
+.foot{text-align:center;color:var(--ink);opacity:.75;font-size:15px;margin-top:14px}
+@keyframes popin{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes land{0%{transform:scale(1.25,.8)}60%{transform:scale(.92,1.1)}100%{transform:none}}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-35%) scale(1.15)}}
+@keyframes bump{50%{transform:scale(1.25)}}
+@keyframes blink{50%{opacity:.4}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@keyframes bignum{0%{transform:scale(0) rotate(-20deg)}70%{transform:scale(1.25)}100%{transform:none}}
+.big{animation:bignum .6s cubic-bezier(.3,1.5,.5,1)}
+@media(max-width:600px){.balls{min-height:calc(4*var(--b) + 3*var(--g))}header{padding-top:10px}.key{border-radius:14px}}
+@media(prefers-reduced-motion:reduce){.popin,.land,.hop,.big,.shake{animation:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1>🎈 小球算一算</h1>
+ <button class="tog" id="tCount" aria-pressed="true"><i></i>一个一个数</button>
+ <button class="tog" id="tGuess" aria-pressed="false"><i></i>先猜一猜</button>
+ <button class="tog" id="tTest">🔊 试试声音</button>
+ <div class="stars" id="stars" title="今天得到的星星">⭐ <b id="starN">0</b></div>
+</header>
+<main>
+ <section class="board">
+  <div id="eq">
+   <div class="slot active" id="slotA"><div class="balls"></div><button class="num empty" aria-label="第一个数">?</button></div>
+   <button class="op empty" id="opSlot" aria-label="加或减">?</button>
+   <div class="slot" id="slotB"><div class="balls"></div><button class="num empty" aria-label="第二个数">?</button></div>
+   <button class="op" id="eqSlot" aria-label="等于">=</button>
+   <div class="slot" id="slotR"><div class="balls"></div><button class="num empty" aria-label="结果">?</button></div>
+  </div>
+  <div id="hint">输入第一个数字（0 到 20）</div>
+  <div id="voiceNote">这台设备没有找到中文语音，读音可能不准。</div>
+ </section>
+ <div id="pad">
+  <div class="row" id="digits"></div>
+  <div class="row">
+   <button class="key opk" data-k="+">+</button>
+   <button class="key opk" data-k="-">−</button>
+   <button class="key eqk" data-k="=">=</button>
+   <button class="key fn" data-k="Backspace">⌫ 退一步</button>
+   <button class="key fn" data-k="Escape">清空</button>
+   <button class="key dice" data-k="dice">🎲 出一题</button>
+  </div>
+ </div>
+ <p class="foot">键盘也可以：数字键、+ − = 、回车算答案、Esc 清空 · 点任何数字、符号或小球都会读出来</p>
+</main>
+<div id="fx"></div>
+<script>
+{
+const MAXN=20;
+const CN=['零','一','二','三','四','五','六','七','八','九','十'];
+const cn=n=>n<=10?CN[n]:n<20?'十'+CN[n-10]:CN[Math.floor(n/10)]+'十'+(n%10?CN[n%10]:'');
+const OPW={'+':'加','-':'减'};
+const $=s=>document.querySelector(s);
+const E={A:$('#slotA'),B:$('#slotB'),R:$('#slotR'),aB:$('#slotA .balls'),aN:$('#slotA .num'),bB:$('#slotB .balls'),bN:$('#slotB .num'),
+ rB:$('#slotR .balls'),rN:$('#slotR .num'),op:$('#opSlot'),eq:$('#eqSlot'),hint:$('#hint'),fx:$('#fx'),starN:$('#starN'),stars:$('#stars')};
+const S={a:'',op:'',b:'',stage:'a',guess:'',result:null};
+const opt={count:true,guess:false};
+let runId=0,stars=0,numTimer=null;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+
+/* ---------- voice ---------- */
+let zh=null;
+const pick=()=>{try{const v=speechSynthesis.getVoices();zh=v.find(x=>/zh[-_]CN/i.test(x.lang))||v.find(x=>/^zh/i.test(x.lang))||null;}catch(e){}};
+if('speechSynthesis' in window){pick();speechSynthesis.onvoiceschanged=pick;setTimeout(()=>{pick();if(!zh)$('#voiceNote').style.display='block'},2000);}
+const keepU=[];
+function voiceErr(msg){const n=$('#voiceNote');n.textContent='⚠️ 语音没有播放成功（'+msg+'）。请点一下右上角「🔊 试试声音」，并检查设备音量和静音开关。';n.style.display='block';}
+function say(text,rate=.9){
+ return new Promise(res=>{
+  if(!('speechSynthesis' in window)){voiceErr('这个浏览器不支持语音');return res();}
+  let done=false;const fin=()=>{if(!done){done=true;res();}};
+  const ss=speechSynthesis;let busy=false;
+  try{busy=ss.speaking||ss.pending;if(busy)ss.cancel();}catch(e){}
+  const go=()=>{
+   try{
+    if(!zh)pick();
+    const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';if(zh)u.voice=zh;u.rate=rate;u.pitch=1.2;u.volume=1;
+    u.onend=fin;u.onerror=ev=>{if(ev.error&&ev.error!=='interrupted'&&ev.error!=='canceled')voiceErr(ev.error);fin();};
+    keepU.push(u);if(keepU.length>30)keepU.shift();
+    ss.resume();ss.speak(u);
+   }catch(e){voiceErr(e.message);fin();}
+  };
+  /* Chrome drops speech queued right after cancel(), so wait a moment */
+  busy?setTimeout(go,90):go();
+  setTimeout(fin,900+text.length*420);
+ });
+}
+/* Safari/iPad: unlock speech with the very first tap or key press */
+let unlocked=false;
+const unlock=()=>{if(unlocked||!('speechSynthesis' in window))return;unlocked=true;
+ try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='zh-CN';keepU.push(u);speechSynthesis.speak(u);}catch(e){}};
+addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
+const sayNum=n=>{clearTimeout(numTimer);numTimer=setTimeout(()=>say(cn(n)),420);};
+
+/* ---------- sound fx ---------- */
+let ac=null;
+function tone(f1,f2,dur=.12,type='sine',vol=.12,at=0){
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+  const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;
+  o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02);}catch(e){}
+}
+const sPop=()=>tone(420,900,.09,'sine',.1),sLand=()=>tone(760,330,.1,'triangle',.09),
+ sTick=i=>tone(500+i*28,520+i*28,.08,'square',.04),sBoom=()=>tone(320,70,.2,'sawtooth',.06),
+ sDing=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,f,.25,'triangle',.1,i*.11));},sOops=()=>tone(300,180,.25,'triangle',.1);
+
+/* ---------- drawing ---------- */
+function makeBall(color){const b=document.createElement('div');b.className='ball '+color;return b;}
+function setBalls(box,n,color){
+ while(box.children.length>n)box.lastElementChild.remove();
+ let k=0;
+ for(let i=box.children.length;i<n;i++){const b=makeBall(color);b.classList.add('popin');b.style.animationDelay=(k++*35)+'ms';box.appendChild(b);}
+}
+function unmark(){[...E.aB.children,...E.bB.children].forEach(x=>{x.classList.remove('used','ghost');x.querySelector('.tag')?.remove();});}
+function render(){
+ E.aN.textContent=S.a===''?'?':S.a;E.aN.classList.toggle('empty',S.a==='');
+ E.bN.textContent=S.b===''?'?':S.b;E.bN.classList.toggle('empty',S.b==='');
+ E.op.textContent=S.op==='+'?'+':S.op==='-'?'−':'?';E.op.classList.toggle('empty',!S.op);
+ setBalls(E.aB,S.a===''?0:+S.a,'red');setBalls(E.bB,S.b===''?0:+S.b,'blue');
+ E.A.classList.toggle('active',S.stage==='a');E.B.classList.toggle('active',S.stage==='b');
+ E.R.classList.toggle('active',S.stage==='guess');
+ E.hint.textContent=
+  S.stage==='a'?(S.a===''?'输入第一个数字（0 到 20）':'再按 + 加 或者 − 减'):
+  S.stage==='b'?(S.b===''?'输入第二个数字（0 到 20）':'按 = 看看会变成多少！'):
+  S.stage==='guess'?'🤔 你觉得等于几？输入答案，再按 =':
+  S.stage==='busy'?'👀 仔细看哦……':'🎉 再按 = 可以重看一遍，按 + − 可以接着算';
+}
+function clearResult(){E.rB.innerHTML='';E.rN.textContent='?';E.rN.className='num empty';E.R.classList.remove('on');}
+function nudge(node){node.classList.remove('shake');void node.offsetWidth;node.classList.add('shake');sOops();}
+function hop(b){b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop');}
+
+function fly(from,to,{delay=0,dur=650,arc=90}={}){
+ return new Promise(res=>{
+  const r1=from.getBoundingClientRect(),r2=to.getBoundingClientRect();
+  const c=makeBall(from.classList.contains('blue')?'blue':'red');c.classList.add('flyer');
+  Object.assign(c.style,{left:r1.left+'px',top:r1.top+'px',width:r1.width+'px',height:r1.height+'px'});
+  E.fx.appendChild(c);
+  const dx=r2.left-r1.left,dy=r2.top-r1.top;
+  const an=c.animate([{transform:'translate(0,0)'},{transform:`translate(${dx/2}px,${dy/2-arc}px) scale(1.3)`},{transform:`translate(${dx}px,${dy}px)`}],
+   {duration:dur,delay,easing:'cubic-bezier(.45,.05,.4,1)',fill:'forwards'});
+  const end=()=>{c.remove();res();};an.onfinish=end;an.oncancel=end;
+ });
+}
+function burst(node,color){
+ const r=node.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+ for(let k=0;k<9;k++){
+  const d=document.createElement('div');d.className='spark';const s=rand(5,10);
+  Object.assign(d.style,{left:x-s/2+'px',top:y-s/2+'px',width:s+'px',height:s+'px',background:k%3?color:'#ffd23f'});
+  E.fx.appendChild(d);const ang=k/9*Math.PI*2,dist=rand(30,60);
+  d.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist}px) scale(.3)`,opacity:0}],{duration:520,easing:'ease-out'}).onfinish=()=>d.remove();
+ }
+}
+function confetti(n=70){
+ const cols=['#e8333a','#1f6fe0','#22b573','#ffd23f','#8a4fff','#ff9f1c'];
+ for(let i=0;i<n;i++){
+  const d=document.createElement('div');d.className='conf';
+  Object.assign(d.style,{left:rand(0,innerWidth)+'px',top:'-20px',width:rand(7,13)+'px',height:rand(10,18)+'px',background:cols[i%cols.length]});
+  E.fx.appendChild(d);
+  d.animate([{transform:'none'},{transform:`translate(${rand(-120,120)}px,${innerHeight+60}px) rotate(${rand(360,1080)}deg)`}],
+   {duration:rand(1700,2900),delay:rand(0,500),easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish=()=>d.remove();
+ }
+}
+function addStar(){stars++;E.starN.textContent=stars;E.stars.classList.remove('bump');void E.stars.offsetWidth;E.stars.classList.add('bump');}
+function tag(b,n){let t=b.querySelector('.tag');if(!t){t=document.createElement('span');t.className='tag';b.appendChild(t);}t.textContent=n;}
+
+async function countUp(list,alive){
+ for(let i=0;i<list.length;i++){
+  if(!alive())return;
+  tag(list[i],i+1);hop(list[i]);sTick(i);
+  await Promise.all([say(cn(i+1),1.05),wait(420)]);
+ }
+}
+
+/* ---------- the animation ---------- */
+async function run(){
+ const id=++runId,alive=()=>id===runId;
+ const a=+S.a,b=+S.b,op=S.op,r=op==='+'?a+b:a-b;
+ const guessed=S.stage==='guess'&&S.guess!==''?+S.guess:null;
+ S.stage='busy';render();
+ E.rB.innerHTML='';E.rN.className='num empty';E.rN.textContent='?';E.R.classList.add('on');
+ unmark();
+ const T=[];
+ if(op==='+'){
+  say(`${cn(a)}加${cn(b)}，合在一起`);await wait(500);if(!alive())return;
+  for(let i=0;i<a;i++)T.push(E.rB.appendChild(makeBall('red')));
+  for(let i=0;i<b;i++)T.push(E.rB.appendChild(makeBall('blue')));
+  T.forEach(t=>t.classList.add('ph'));
+  const src=[...E.aB.children,...E.bB.children];
+  await Promise.all(src.map((s,i)=>fly(s,T[i],{delay:i*90}).then(()=>{if(!alive())return;T[i].classList.remove('ph');T[i].classList.add('land');sLand();})));
+  if(!alive())return;await wait(350);
+  if(opt.count&&r>0){await say('我们来数一数');await countUp(T,alive);}
+ }else{
+  say(`${cn(a)}减${cn(b)}，拿走${cn(b)}个`);await wait(500);if(!alive())return;
+  for(let i=0;i<a;i++)T.push(E.rB.appendChild(makeBall('red')));
+  T.forEach(t=>t.classList.add('ph'));
+  await Promise.all([...E.aB.children].map((s,i)=>fly(s,T[i],{delay:i*80}).then(()=>{if(!alive())return;T[i].classList.remove('ph');T[i].classList.add('land');sLand();})));
+  if(!alive())return;await wait(400);
+  const bs=[...E.bB.children];
+  const hit=async j=>{
+   const v=T[a-1-j],blue=bs[j];
+   const f=fly(v,blue,{arc:80,dur:650});v.classList.add('ghost');await f;if(!alive())return;
+   burst(blue,'#e8333a');burst(blue,'#1f6fe0');sBoom();
+   const an=blue.animate([{transform:'scale(1)',opacity:1},{transform:'scale(1.6)',opacity:0}],{duration:260});
+   await new Promise(ok=>{an.onfinish=ok;an.oncancel=ok;});blue.classList.add('ghost');
+  };
+  if(opt.count){for(let j=0;j<b;j++){if(!alive())return;await Promise.all([hit(j),wait(250).then(()=>say('拿走'+cn(j+1),1.05))]);await wait(150);}}
+  else await Promise.all(bs.map((_,j)=>wait(j*140).then(()=>hit(j))));
+  if(!alive())return;await wait(350);
+  if(r===0){await say('一个都不剩啦');}
+  else if(opt.count){await say('还剩下');await countUp(T.slice(0,r),alive);}
+ }
+ if(!alive())return;
+ E.rN.textContent=r;E.rN.className='num big';sDing();
+ const line=`${cn(a)}${OPW[op]}${cn(b)}等于${cn(r)}`;
+ S.result=r;S.stage='done';render();
+ if(guessed!==null){
+  if(guessed===r){confetti(110);addStar();E.hint.textContent=`✅ 你猜 ${guessed}，答对啦！`;await say(line+'。答对啦，你真棒！');}
+  else{E.hint.textContent=`你猜的是 ${guessed}，正确答案是 ${r}，再试一次吧！`;await say(`${line}。你猜的是${cn(guessed)}，差一点点，加油！`);}
+ }else{confetti();addStar();await say(line);}
+}
+
+/* ---------- input ---------- */
+function resetAll(){runId++;try{speechSynthesis.cancel();}catch(e){}E.fx.innerHTML='';Object.assign(S,{a:'',op:'',b:'',stage:'a',guess:'',result:null});clearResult();unmark();render();}
+function inputDigit(d){
+ if(S.stage==='busy')return;
+ if(S.stage==='done')resetAll();
+ if(S.stage==='guess'){let g=S.guess+d;if(+g>40)g=d;S.guess=String(+g);E.rN.textContent=S.guess;sPop();sayNum(+S.guess);return;}
+ const k=S.stage;let v=S[k]+d;if(+v>MAXN)v=d;S[k]=String(+v);sPop();render();sayNum(+S[k]);
+}
+function inputOp(op){
+ if(S.stage==='busy'||S.stage==='guess')return;
+ if(S.stage==='done'){const r=S.result;if(r==null||r>MAXN){say('数字太大啦，从头开始吧');return;}resetAll();S.a=String(r);}
+ if(S.a===''){say('先输入一个数字哦');nudge(E.aN);return;}
+ clearTimeout(numTimer);S.op=op;S.stage='b';render();say(OPW[op]);
+}
+async function inputEq(){
+ if(S.stage==='busy')return;
+ clearTimeout(numTimer);
+ if(S.stage==='guess'){if(S.guess===''){say('等于几呢？输入你的答案');nudge(E.rN);return;}run();return;}
+ if(S.stage==='done'){await say('等于');run();return;}
+ if(S.a===''||!S.op||S.b===''){say('等于');nudge(S.a===''?E.aN:!S.op?E.op:E.bN);return;}
+ const a=+S.a,b=+S.b;
+ if(S.op==='-'&&b>a){nudge(E.bN);E.hint.textContent=`${a} 个不够拿走 ${b} 个哦，换个数字吧`;say(`${cn(a)}个小球，不够拿走${cn(b)}个哦，换个数字吧`);return;}
+ if(opt.guess){S.stage='guess';S.guess='';E.R.classList.add('on');E.rB.innerHTML='';E.rN.textContent='?';E.rN.className='num guessing';render();say('等于几呢？猜一猜');return;}
+ await say('等于');run();
+}
+function back(){
+ if(S.stage==='busy')return;
+ if(S.stage==='done'){clearResult();unmark();S.stage='b';render();return;}
+ if(S.stage==='guess'){if(S.guess){S.guess=S.guess.slice(0,-1);E.rN.textContent=S.guess||'?';}else{S.stage='b';clearResult();render();}return;}
+ if(S.stage==='b'){if(S.b)S.b=S.b.slice(0,-1);else{S.op='';S.stage='a';}}
+ else S.a=S.a.slice(0,-1);
+ render();
+}
+function dice(){
+ resetAll();const op=Math.random()<.5?'+':'-';let a,b;
+ if(op==='+'){a=rand(1,19);b=rand(1,20-a);}else{a=rand(2,20);b=rand(1,a);}
+ Object.assign(S,{a:String(a),op,b:String(b),stage:'b'});render();say(`${cn(a)}${OPW[op]}${cn(b)}，等于几？`);
+}
+function handle(k){
+ if(/^[0-9]$/.test(k))inputDigit(k);
+ else if(k==='+')inputOp('+');
+ else if(k==='-')inputOp('-');
+ else if(k==='='||k==='Enter')inputEq();
+ else if(k==='Backspace')back();
+ else if(k==='Escape'){resetAll();say('清空');}
+ else if(k==='dice')dice();
+}
+
+/* keypad */
+const dg=$('#digits');
+dg.innerHTML=[1,2,3,4,5,6,7,8,9,0].map(n=>`<button class="key" data-k="${n}">${n}</button>`).join('');
+const keyColors=['#e8333a','#ff9f1c','#e0b000','#22b573','#1f6fe0','#8a4fff','#e8333a','#ff9f1c','#22b573','#1f6fe0'];
+[...dg.children].forEach((b,i)=>b.style.color=keyColors[i]);
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>handle(b.dataset.k)));
+function flash(k){const b=document.querySelector(`[data-k="${CSS.escape(k)}"]`);if(!b)return;b.classList.add('down');setTimeout(()=>b.classList.remove('down'),120);}
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ let k=e.key;if(k==='_')k='-';if(k==='Delete')k='Escape';
+ if(/^[0-9]$/.test(k)||['+','-','=','Enter','Backspace','Escape'].includes(k)){
+  e.preventDefault();flash(k==='Enter'?'=':k);handle(k);
+ }
+});
+
+/* tap to hear */
+E.aN.addEventListener('click',()=>S.a!==''&&say(cn(+S.a)));
+E.bN.addEventListener('click',()=>S.b!==''&&say(cn(+S.b)));
+E.rN.addEventListener('click',()=>{if(S.stage==='done')say(cn(S.result));});
+E.op.addEventListener('click',()=>S.op?say(OPW[S.op]):say('加，或者减'));
+E.eq.addEventListener('click',()=>inputEq());
+document.getElementById('eq').addEventListener('click',e=>{
+ const b=e.target.closest('.ball');if(!b||b.classList.contains('ghost'))return;
+ const n=[...b.parentNode.children].indexOf(b)+1;hop(b);sPop();say(cn(n));
+});
+
+/* toggles */
+const tog=(id,key,on,off)=>{const b=$(id);b.addEventListener('click',()=>{opt[key]=!opt[key];b.setAttribute('aria-pressed',opt[key]);say(opt[key]?on:off);});};
+tog('#tCount','count','一个一个数','不数了，快快看');
+tog('#tGuess','guess','先猜一猜','直接看答案');
+
+$('#tTest').addEventListener('click',()=>{$('#voiceNote').style.display='none';pick();
+ say('你好！我们来算一算。一加一等于二');
+ setTimeout(()=>{if(!zh){const n=$('#voiceNote');n.textContent='这台设备没有找到中文语音，读音可能不准或没有声音。';n.style.display='block';}},400);});
+
+render();
+}
+</script>
+</body>
+</html>
